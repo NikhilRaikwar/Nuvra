@@ -1,281 +1,133 @@
 # Nuvra
 
-[![Vercel AI SDK](https://img.shields.io/badge/Vercel%20AI%20SDK-v7-black?style=flat-square)](https://sdk.vercel.ai)
-[![Tool-Calling Agent](https://img.shields.io/badge/Recruiter%20Agent-Tool--Calling-blue?style=flat-square)](#agent-loop)
-[![Retrieval Accuracy](https://img.shields.io/badge/Retrieval%20Accuracy-90%25-brightgreen?style=flat-square)](#evaluation-harness)
-[![Grounding Violations](https://img.shields.io/badge/Grounding%20Violations-0-success?style=flat-square)](#evaluation-harness)
+Nuvra helps a builder answer one question: given a private profile and the live Speedrun board, which open roles are actually supported by evidence, and what would a honest note say?
 
-![Nuvra: Live Role, Proof, Signal](public/nuvra-og-banner.png)
+It reads the [Speedrun Talent Network](https://speedrun-talent-network.com/developers) from the server, keeps the profile in `localStorage`, and calls a model only from server code. It does not submit applications, reveal stealth companies, or copy a full job description into the page. Apply stays on the canonical Speedrun listing.
 
-Nuvra is a no-login, proof-first job agent for high-agency builders. It reads
-live openings from the Speedrun Talent Network, lets a builder keep a private
-local profile, discovers roles from that profile, and produces evidence-grounded
-fit reports, proof projects, and application drafts.
+The numeric fit score is deterministic. A model may inspect roles and write a draft. It does not get to invent the score.
 
-It does not submit applications, guess hidden companies, or copy full job
-descriptions. The goal is to turn a live role into grounded evidence: a fit
-report, a small proof project, and an honest application draft.
+## Reproduce
 
-## What it does
+```sh
+cp .env.example .env
+```
 
-- Loads live roles, facets, role details, and hiring stats from the Speedrun
-  Talent Network REST API.
-- Filters by search term, function, seniority, location, remote status, and
-  portfolio scope.
-- Stores the builder profile only in the browser's `localStorage`; no sign-up
-  or database is required.
-- During an explicit recruiter scan, reads a public GitHub profile for its
-  active repositories, languages, README excerpts, and declared live-project
-  links. It can also inspect one public portfolio page for project text,
-  headings, and public links.
-- Runs a server-side recruiter scan: builds a query plan from selected tracks and
-  profile and public-project signals, searches the live board, deduplicates candidates, reads up to
-  12 current role descriptions, then returns up to eight evidence-backed matches.
-- **Tool-calling recruiter agent**: uses Vercel AI SDK v7 tool calling to inspect
-  live role descriptions, cross-reference candidate GitHub/portfolio evidence, and generate
-  grounded verdicts with a full execution trace.
-- Shows the live search plan, candidate count, description count, profile evidence,
-  posting evidence, and agent verification trace for every AI-ranked role. A conservative
-  deterministic shortlist remains available when the model is unavailable.
-- Uses OpenRouter for the explicit profile scan and for a selected open role:
-  fit report, proof-project brief, and application draft. Selected-role actions
-  receive the same saved, public GitHub, and public portfolio evidence used in
-  the recruiter scan.
-- Requires application drafts to cite both a candidate fact and a live role
-  fact. If a model response cannot be grounded, Nuvra creates a concise,
-  role-specific draft from verified facts when possible instead of inventing
-  experience. Proof briefs fall back to a clearly labelled starter brief when
-  the model is unavailable.
-- Links every job to Speedrun's canonical listing and preserves the API's
-  stealth masking.
+Set `POSTGRES_PASSWORD` in `.env` to a value that stays on this machine, then:
+
+```sh
+make up
+```
+
+Web UI at http://localhost:3000. Agent service at http://localhost:8000/health. Details, including what is and is not a production deploy, are in [DEPLOY.md](DEPLOY.md).
+
+Offline checks, no model key:
+
+```sh
+make check
+```
+
+That is typecheck, lint, unit tests, `npm run eval`, and the Python tests. `npm run eval:llm` is separate and refuses to print a score without a provider key.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  Builder[Builder browser] --> UI[Nuvra React UI]
-  UI -->|localStorage only| Profile[Local builder profile]
-  UI -->|TanStack server functions| Server[Nuvra server]
-  Server -->|Phase A: deterministic candidate search + fit| Retrieval[Speedrun Search & Retrieval]
-  Retrieval -->|search, stats, role details; source=nuvra| Speedrun[Speedrun API]
-  Server -->|public repositories & README excerpts| GitHub[GitHub API]
-  Server -->|public HTML & project links| Portfolio[Portfolio site]
-  Server -->|Phase B: tool-calling agent| Agent[Recruiter Agent - AI SDK v7]
-  Agent -->|tools: searchRoles, getRoleDetails, getGitHubEvidence, fetchPortfolio| Server
-  Agent --> Trace[Agent Verification Trace]
-  Agent --> Verdicts[Evidence-grounded verdicts]
-  Verdicts --> UI
-  Trace --> UI
-  UI -->|canonical job URL| Listing[Speedrun job listing]
-```
+Two runtimes, one job each.
 
-## Agent loop
-
-The recruiter agent operates as a multi-step tool-calling agent powered by Vercel AI SDK v7 (`tools` + `stopWhen: isStepCount(8)`):
-
-- `searchRoles`: Searches live openings on the Speedrun Talent Network by keywords, remote status, or scope.
-- `getRoleDetails`: Fetches full live job specifications, requirements, and compensation details.
-- `getGitHubEvidence`: Read-only queries over candidate's verified GitHub repository facts, languages, and README proof.
-- `fetchPortfolio`: Safely inspects public portfolio pages for project headings and live deployed links.
-
-### Why tools, not a fixed pipeline?
-1. **Dynamic evidence verification**: Every candidate profile presents different proof artifacts (some have deep GitHub READMEs, others deployed live portfolio web apps).
-2. **Adaptive role inspection**: The agent adaptively inspects role details and queries targeted technical proof rather than relying on a rigid, single-shot prompt.
-3. **Full auditability**: Every tool execution is recorded in the `AgentTrace` UI, making model reasoning and evidence retrieval completely transparent.
-
-
-## Nuvra 2.0 Agent Runtime
-
-The proof compiler now has a separate Python service in `agent-service/`.
-The TanStack app remains the product shell; it starts proof runs through
-server functions and reads safe run snapshots from the agent service.
+The web app is request-scoped. A recruiter scan has to finish inside one server function, next to the Speedrun client, the SSRF checks, and the CSRF middleware. The proof compiler is not request-scoped: it checkpoints, streams events, and can be cancelled or retried. That is the Python service. An unused TypeScript proof writer was removed so there is only one proof compiler.
 
 ```mermaid
 flowchart LR
-  Web[Nuvra web app] -->|server functions| Agent[FastAPI agent service]
-  Agent --> Graph[LangGraph workflow]
-  Graph --> Tools[GitHub / public web / deployment tools]
-  Graph --> Checkpoints[SQLite locally / Postgres in deployment]
-  Graph --> Packet[Proof packet + trace events]
+  Browser[Browser profile in localStorage] --> Web[TanStack Start]
+  Web --> Speedrun[Speedrun API]
+  Web --> Ranker[Deterministic evidence ranker]
+  Web --> Model[Provider switch]
+  Model --> OpenRouter[OpenRouter]
+  Model --> OpenAI[OpenAI]
+  Model --> Anthropic[Anthropic]
+  Web --> Trace[Scan trace: latency, tokens, list-price estimate]
+  Web --> Drafts[Application drafts]
+  Drafts --> Grounding[Sentence grounding check]
+  Web -->|create and poll runs| Agent[FastAPI proof service]
+  Agent --> Graph[LangGraph proof graph]
+  Graph --> Tools[GitHub, public web, deployment reads]
+  Graph --> Checkpoint[Postgres in production, SQLite file in development]
+  Agent --> Packet[Proof packet and trace events]
 ```
 
-The current service implements the backend foundation:
+The proof graph's nodes are deterministic. `agent-service/app/models/llm.py` is the only place that service can construct a chat model, and the nodes do not call it yet. The web app does call a model, through `createLanguageModel()` in `src/lib/ai-gateway.server.ts`. `NUVRA_PROVIDER` is `openrouter`, `openai`, or `anthropic`. OpenAI and Anthropic require `NUVRA_MODEL`. They do not silently reuse an OpenRouter model id.
 
-- stateful LangGraph run per proof compile
-- persistent checkpoint configuration
-- real trace events from graph nodes and tools
-- bounded opportunity, GitHub, public web, and deployment reads
-- deterministic evidence-strength and proof-value scoring
-- requirement, research, verification, contradiction, gap, planner, critic, and packet stages
-- planner -> critic -> revision loop with a maximum revision budget
+## What a scan does
 
-The `/proof` route launches the same proof compiler directly. The role page
-replaces the old primary proof brief action with `Compile missing proof`, while
-keeping stable fit scoring and application drafts independent.
+1. Build a query plan from the selected tracks. A track is a search hint, not evidence the person has the skill.
+2. Search Speedrun, dedupe, and read up to 12 current descriptions.
+3. Score each role with `calculateEvidenceFit`. Same profile text and same job text always produce the same score. Senior and staff roles are capped when the profile has no tenure or seniority evidence. A sentence that says the person has not shipped anything does not count as shipped work.
+4. Ask the model, with tools and a step limit, to verify the shortlist. Every tool call is shown in the trace.
+5. If the model errors, times out, or the key is missing, keep the deterministic shortlist. The trace records latency and the reason. It does not invent a token count.
 
-## Run locally
+The trace on the radar shows total time, retrieval time, model time, input and output tokens, and a dollar estimate only when the model id is in the static table in `src/lib/scan-trace.ts`. The table is not an invoice and not a live price feed. Unknown models stay unpriced. The log line is JSON and does not include the resume.
 
-Requirements: Node.js 20 or newer and an OpenRouter API key.
+Application drafts have to survive `assessDraftGrounding`. A factual sentence needs one supporting sentence in the profile or the role. The role posting cannot support "I built X". If the model fails that check, Nuvra retries once and then uses a template built from quotations, or it refuses. The template is covered by the same checker.
 
-```sh
-npm install
-copy .env.example .env
-npm run dev
-```
+## Results
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
+Computed by `npm run eval` and stored in `evals/fit/snapshot.json`. CI fails if a fresh run disagrees with that file. The set is synthetic: 7 fictional profiles, 8 fictional roles, 56 author labels. See [evals/README.md](evals/README.md) for the rubric, the linter, and the limits.
 
-Set these values in `.env` before starting the server:
+| Measurement | Result | How to read it |
+| --- | ---: | --- |
+| Ranker NDCG@8, profiles that have a relevant role | 0.919727 | Author grade is the relevance. 6 profiles. |
+| Ranker NDCG@8, all 7 profiles | 0.931194 | The all-zero profile has NDCG 1 by definition, so this number is higher. Do not quote it alone. |
+| Spearman, ranker score vs grade | 0.677841 | 6 profiles. The keyword-trap profile is omitted because its grades are constant. |
+| Verdict agreement | 0.642857 | 36 of 56 pairs. `Apply Now` / `Build Proof First` / `Skip`. |
+| Grade-0 pairs called Apply Now | 0 | The harness fails if this is not zero. |
+| Grounding controls | 4 of 4 | 3 of the 4 must fail. A checker that cannot fail does not pass. |
+| LLM fit vs labels, and vs the ranker | not measured | Needs `npm run eval:llm` and a provider key. No number is filled in here. |
 
-```dotenv
-OPENROUTER_API_KEY=your_key_here
-OPENROUTER_MODEL=openai/gpt-4o-mini
-NUVRA_REASONING_MODEL=openai/gpt-4o-mini
-NUVRA_PLANNER_MODEL=openai/gpt-4o-mini
-NUVRA_CRITIC_MODEL=openai/gpt-4o-mini
-APP_URL=http://localhost:3000
-VITE_APP_URL=http://localhost:3000
-AGENT_SERVICE_URL=http://localhost:8000
-NUVRA_WEB_ORIGIN=http://localhost:3000
-DATABASE_URL=
-```
+The ordering is useful. The absolute verdict is conservative: several labels of Apply Now land on Build Proof First or Skip because the score never reaches 70, or because a shared token is missing from the small skill list. One concrete miss: for the fictional UI engineer, the junior AI role outranks the frontend role. Both postings mention React and TypeScript, and the ranker does not know that Tailwind and accessibility are the frontend role's actual core. That is a ranker limit, not a hidden success.
 
-`OPENROUTER_API_KEY` is server-only. Do not add it to a `VITE_` variable, commit
-`.env`, or paste it into the browser. GPT-4o mini is the cost-aware default and
-supports OpenRouter JSON-schema structured outputs. Choose another model only if
-its OpenRouter model metadata lists `structured_outputs`.
+An older README reported 90% retrieval accuracy and zero grounding violations. Those numbers are withdrawn. They scored this same deterministic function on a label set that collapsed onto a few role ids, and the grounding check looked at strings the function had just copied out of the source text.
 
-## Data contract and guardrails
+## Design decisions
 
-The integration uses the documented API at
-[speedrun-talent-network.com/developers](https://speedrun-talent-network.com/developers):
+- The score is code, not a sample. A builder should be able to explain why a role moved. Draft generation must not change it.
+- The model is a verifier and a writer. Tool calls are capped (`stopWhen: isStepCount(8)`). Provider calls use one retry and an explicit timeout, then the deterministic path.
+- Grounding is a span check, not a citation the model is trusted to attach. The old check could not fail. This one has controls that must fail.
+- Profiles stay in the browser. Server functions are same-origin. Portfolio fetches block private addresses. Public page text is data, not instructions.
+- Proof compilation is a second process on purpose. Production will not start it on SQLite. Development no longer writes checkpoints into a temp directory.
+- Provider choice is configuration. Adding a model name to a prompt is not a provider switch.
 
-| Nuvra action         | Speedrun endpoint          |
-| -------------------- | -------------------------- |
-| Search and facets    | `GET /api/v1/jobs`         |
-| Role analysis source | `GET /api/v1/jobs/{id}`    |
-| Dashboard totals     | `GET /api/v1/stats/hiring` |
+## Failure modes
 
-- Every request identifies the product with `source=nuvra`.
-- Live search, dashboard totals, role detail, and recruiter scans are server-mediated.
-  This keeps the OpenRouter key private and avoids browser-network failures while
-  preserving the API's `source=nuvra` attribution.
-- API caching can make listings a few minutes behind the original company board.
-- `scope=everywhere` is only used after the builder enables the broader-universe
-  control.
-- Stealth listings stay as `Stealth`; there is no bypass or reveal parameter.
-- Job descriptions are read server-side for analysis but not rehosted in the UI.
-- Apply actions remain on Speedrun's canonical listing. Nuvra never applies
-  on a user's behalf.
-- Speedrun integration feedback can be sent to [talent@a16zspeedrun.com](mailto:talent@a16zspeedrun.com).
+- Speedrun is down or empty for the selected tracks. The scan errors. It does not fill the list with stale roles it could not re-read.
+- The model is slow, returns a bad object, or the key is absent. The shortlist remains. The trace shows a deterministic fallback. Drafts fall back to a quotation template or a refusal.
+- A draft stitches a metric from one sentence and an employer from another. The grounding check rejects it, because support has to be one sentence.
+- The ranker treats shared dictionary words as fit. The frontend/AI inversion above is the example. Keyword-only profiles stay at Skip in the current set (`falseApplyNow` is 0), which is a weaker claim than "the ranker understands the work".
+- The proof service is down. The proof page shows the request error. Fit scores and drafts do not depend on it.
+- A production agent process without `DATABASE_URL` exits on boot. That is intentional.
+- Checkpoints restore the graph state. The in-memory run index is a cache. A restart reloads a finished run from the checkpoint; it does not replay a cancelled in-flight task that never reached a checkpoint.
 
-## AI behavior
+## What I would do next
 
-The recruiter agent searches only the documented Speedrun API for jobs. It turns
-selected tracks, resume terms, and factual public-project evidence into a bounded
-live query plan, reviews current descriptions for the strongest candidates, and
-returns exact profile and posting evidence with each shortlist item. Target-role
-choices can guide search, but never count as candidate experience. Senior and staff
-roles are capped when the profile lacks explicit seniority evidence.
+- Run `npm run eval:llm` on one pinned model, read the disagreements, and only then check a dated live result in. Not before.
+- Grow the labeled set with roles where the core skill is not in `SKILL_TERMS`, and keep that set out of any weight-tuning loop.
+- Have the proof graph call `create_chat_model` for the critic only, with the same grounding rule on any sentence that sounds like candidate experience.
+- Put the web app on Vercel and the agent service on one long-running host with a managed Postgres. This repo does not do that deploy.
 
-The selected-role agent fetches the role fresh before every AI request. The server
-sends that role detail and the profile currently stored in the browser to OpenRouter.
-All agents are instructed to use only supplied profile facts and never invent
-employers, repositories, metrics, or credentials.
-
-Structured fit and project outputs are validated with Zod. If a model returns
-invalid structured data, the UI shows an error instead of a fake zero-score
-report. Application drafts use plain text and are generated only after the
-builder selects a format and clicks the button.
-
-## Security and privacy
-
-- Profile data remains in the current browser's `localStorage` until the user
-  clears it.
-- Opening an AI report sends the selected role and the local profile to the
-  configured OpenRouter model. Do not include secrets in the resume field.
-- Public GitHub and portfolio enrichment runs only when the builder starts a
-  recruiter scan. GitHub reads public repositories and up to four README files;
-  portfolio enrichment reads one public HTML page, follows at most three redirects,
-  and blocks private/local network destinations. It never reads LinkedIn pages.
-- Public-page content is treated as untrusted reference material, not as model
-  instructions. A site can decline the request or rate-limit it, in which case
-  Nuvra marks that source unavailable and continues with the saved profile.
-- TanStack server functions are protected by same-origin CSRF middleware.
-- Server input is Zod-validated and job IDs are URL-encoded before API requests.
-- There is no account system, server-side profile store, or automated application
-  submission.
-- Vercel Web Analytics records deployed page views only; Nuvra does not send resume text,
-  profile fields, or AI prompts as analytics events.
-
-## Validation
-
-Run the project checks:
-
-```sh
-npm run build
-npx tsc --noEmit
-npm run lint
-```
-
-## Evaluation harness
-
-Nuvra separates deterministic candidate retrieval scoring from agent verification. Run the match accuracy and grounding verification eval against recorded Speedrun role fixtures:
-
-```sh
-npx tsx evals/match/run.ts
-```
-
-- **Retrieval Match accuracy**: 90.0% (evaluates the deterministic `calculateEvidenceFit` ranker across 10 human-audited golden profile test cases against live Speedrun fixtures).
-- **Grounding violations**: 0 (verifies that all candidate claims and role requirements strictly cite verified profile facts and canonical posting text with zero hallucinated credentials).
-
-Run the agent service smoke checks:
-
-```sh
-cd agent-service
-python tests/smoke_graph.py
-python tests/smoke_api.py
-```
-
-For a live smoke test, start the dev server, load the radar, complete a local
-test profile, click `Find my best roles`, open a role, and verify that the fit
-report, proof brief, and an application draft each return. The profile scan and
-the selected-role actions are paid AI operations; normal search, filters,
-pagination, and stats remain live API reads.
-
-## Project structure
+## Layout
 
 ```text
-src/routes/app.tsx                 Live radar and local profile workflow
-src/routes/role.$id.tsx            Selected-role evidence workspace
-src/lib/speedrun.functions.ts      Live Speedrun API adapter
-src/lib/recruiter.functions.ts     Server-side live-role recruiter workflow
-src/lib/profile-enrichment.server.ts Public GitHub and portfolio evidence reader
-src/lib/profile-evidence.server.ts Shared evidence facts for role-page agents
-src/lib/shortlist.functions.ts     Deterministic local ranking
-src/lib/scoring.functions.ts       Structured fit-report agent
-src/lib/proof.functions.ts         Structured proof-project agent
-src/lib/application.functions.ts   Application-draft agent
-src/lib/ai-gateway.server.ts       Server-only OpenRouter provider
-src/start.ts                       Request error and CSRF middleware
+src/lib/evidence-fit.ts            Deterministic score
+src/lib/recruiter.functions.ts     Live scan, tools, scan trace
+src/lib/application-draft.ts       Draft template and grounding gate
+src/lib/ai-gateway.server.ts       OpenRouter, OpenAI, or Anthropic
+src/lib/proof-agent.functions.ts   Client of the proof service
+evals/fit/labeled.ts               Synthetic author labels
+evals/run.ts                       Offline harness
+agent-service/                     Proof graph, checkpoints, health
 ```
 
-## Deploy to Vercel
+## Security
 
-Import this repository into Vercel, add `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL`, and
-`VITE_APP_URL` (for example, `https://nuvra.vercel.app`) in the project's environment variables,
-then deploy. `VITE_APP_URL` ensures that social crawlers receive an absolute URL for the Nuvra
-preview image. Vercel Web Analytics is enabled automatically for deployed builds and does not
-need a browser-side API key.
+Profile text stays in the browser until a scan or a draft sends it to the configured model. Do not put secrets in the resume field. GitHub reads public repositories. Portfolio reads one public HTML page, follows at most three redirects, and blocks private and local addresses. LinkedIn is not fetched. Server input is Zod-validated. Job ids are encoded. There is no account system and no automated submission.
 
 ## License
 
-Released under the [MIT License](LICENSE).
-
-## Limitations
-
-- The app does not verify every claim in a resume, public project page, or generated draft.
-- GitHub and portfolio evidence requires public access. A portfolio can block or
-  rate-limit server requests, and LinkedIn is intentionally not scraped.
-- A current role can close between the radar response and opening its report.
-- AI output is a working draft, not a truth source. Review it before sending it.
+[MIT](LICENSE).

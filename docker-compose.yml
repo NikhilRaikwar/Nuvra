@@ -1,0 +1,78 @@
+# Local stack. POSTGRES_PASSWORD comes from the environment or .env.
+# Do not put a database password in this file.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nuvra
+      POSTGRES_DB: nuvra
+      POSTGRES_PASSWORD:
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuvra -d nuvra"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - nuvra-pg:/var/lib/postgresql/data
+
+  agent:
+    build:
+      context: ./agent-service
+    environment:
+      NUVRA_ENV: production
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: nuvra
+      POSTGRES_DB: nuvra
+      POSTGRES_PASSWORD:
+      NUVRA_WEB_ORIGIN: http://localhost:3000
+      AGENT_SERVICE_URL: http://agent:8000
+      NUVRA_PROVIDER: ${NUVRA_PROVIDER:-openrouter}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NUVRA_MODEL: ${NUVRA_MODEL:-}
+      NUVRA_REASONING_MODEL: ${NUVRA_REASONING_MODEL:-openai/gpt-4o-mini}
+      NUVRA_PLANNER_MODEL: ${NUVRA_PLANNER_MODEL:-openai/gpt-4o-mini}
+      NUVRA_CRITIC_MODEL: ${NUVRA_CRITIC_MODEL:-openai/gpt-4o-mini}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: .
+    environment:
+      AGENT_SERVICE_URL: http://agent:8000
+      APP_URL: http://localhost:3000
+      VITE_APP_URL: http://localhost:3000
+      NUVRA_WEB_ORIGIN: http://localhost:3000
+      NUVRA_PROVIDER: ${NUVRA_PROVIDER:-openrouter}
+      NUVRA_MODEL: ${NUVRA_MODEL:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      agent:
+        condition: service_healthy
+
+volumes:
+  nuvra-pg:

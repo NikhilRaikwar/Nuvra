@@ -27,6 +27,8 @@ __pycache__/
 .venv/
 nuvra-agent-checkpoints.sqlite*
 agent-service/var/
+agent-service/.data/
+evals/fit/live-result.json
 
 # Wrangler / Cloudflare
 .wrangler/

@@ -69,7 +69,7 @@ class RunStore:
         if backend == "postgres":
             from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-            return AsyncPostgresSaver.from_conn_string(self.settings.database_url)
+            return AsyncPostgresSaver.from_conn_string(self.settings.resolved_database_url())
 
         from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 

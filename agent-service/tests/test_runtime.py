@@ -14,9 +14,25 @@ from app.models.schemas import OpportunityInput, ProfileInput, RunCreateRequest,
 def test_production_requires_postgres(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("NUVRA_ENV", raising=False)
-    settings = Settings(environment="production", database_url="")
+    monkeypatch.delenv("POSTGRES_HOST", raising=False)
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    settings = Settings(environment="production", database_url="", postgres_host="", postgres_password="")
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
         settings.checkpoint_backend()
+
+
+def test_postgres_parts_form_a_url_without_a_committed_password(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    settings = Settings(
+        environment="production",
+        database_url="",
+        postgres_host="postgres",
+        postgres_user="nuvra",
+        postgres_db="nuvra",
+        postgres_password="x",
+    )
+    assert settings.checkpoint_backend() == "postgres"
+    assert settings.resolved_database_url() == "postgresql://nuvra:x@postgres:5432/nuvra"
 
 
 def test_non_postgres_url_is_rejected(monkeypatch):
