@@ -7,6 +7,7 @@ from app.api.health import router as health_router
 from app.api.runs import router as runs_router
 from app.api.stream import router as stream_router
 from app.config import get_settings
+from app.logging_config import configure_logging
 from app.main_dependencies import start_run_store, stop_run_store
 
 settings = get_settings()
@@ -14,6 +15,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    configure_logging()
     await start_run_store()
     try:
         yield

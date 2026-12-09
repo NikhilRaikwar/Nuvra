@@ -21,7 +21,7 @@ async def create_run(
 
 @router.get("/{run_id}", response_model=RunSnapshot)
 async def get_run(run_id: str, store: RunStore = Depends(get_run_store)) -> RunSnapshot:
-    snapshot = store.get(run_id)
+    snapshot = await store.get(run_id)
     if not snapshot:
         raise HTTPException(status_code=404, detail="Run not found.")
     return snapshot

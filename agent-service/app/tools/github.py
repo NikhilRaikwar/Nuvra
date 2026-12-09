@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import re
 
@@ -24,10 +25,31 @@ def github_handle(input_url: str) -> str | None:
 
 
 async def github_json(path: str, settings: Settings):
-    async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
-        response = await client.get(f"https://api.github.com{path}", headers=GITHUB_HEADERS)
-        response.raise_for_status()
-        return response.json()
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
+                response = await client.get(f"https://api.github.com{path}", headers=GITHUB_HEADERS)
+            if response.status_code == 429 or response.status_code >= 500:
+                last_error = httpx.HTTPStatusError(
+                    f"GitHub returned HTTP {response.status_code}",
+                    request=response.request,
+                    response=response,
+                )
+                if attempt == 0:
+                    await asyncio.sleep(0.2)
+                    continue
+            response.raise_for_status()
+            return response.json()
+        except httpx.TransportError as error:
+            last_error = error
+            if attempt == 0:
+                await asyncio.sleep(0.2)
+                continue
+            raise
+    if last_error:
+        raise last_error
+    raise RuntimeError("GitHub request failed.")
 
 
 async def list_public_repositories(handle: str, settings: Settings) -> list[dict]:

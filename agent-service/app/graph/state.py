@@ -27,4 +27,5 @@ class ProofAgentState(TypedDict, total=False):
     current_stage: str
     trace_events: list[dict]
     status: str
+    started_at: str
 

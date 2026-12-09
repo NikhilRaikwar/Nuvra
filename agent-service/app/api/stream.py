@@ -12,13 +12,13 @@ router = APIRouter(prefix="/v1/runs", tags=["stream"])
 
 @router.get("/{run_id}/events")
 async def stream_run_events(run_id: str, store: RunStore = Depends(get_run_store)) -> StreamingResponse:
-    if not store.get(run_id):
+    if not await store.get(run_id):
         raise HTTPException(status_code=404, detail="Run not found.")
 
     async def event_generator():
         sent = 0
         while True:
-            snapshot = store.get(run_id)
+            snapshot = await store.get(run_id)
             if not snapshot:
                 break
             events = snapshot.traceEvents[sent:]
