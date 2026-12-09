@@ -1,0 +1,455 @@
+{
+  "dataset": "nuvra-fit-v1",
+  "synthetic": true,
+  "labelSource": "author",
+  "note": "Computed by evals/run.ts. Do not edit. LLM fit is not in this file.",
+  "deterministic": {
+    "profiles": 7,
+    "ndcgAt8": 0.931194,
+    "ndcgAt8ExcludingNoRelevant": 0.919727,
+    "noRelevantProfiles": 1,
+    "spearmanVsLabels": 0.677841,
+    "spearmanProfiles": 6,
+    "verdictAgreement": 0.642857,
+    "judgedPairs": 56,
+    "falseApplyNow": 0
+  },
+  "profiles": [
+    {
+      "id": "p-newgrad-ai",
+      "ranking": [
+        {
+          "id": "syn-ai-junior",
+          "score": 61,
+          "verdict": "Build Proof First",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 44,
+          "verdict": "Build Proof First",
+          "labelGrade": 2,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-be",
+          "score": 36,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fe",
+          "score": 36,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fs",
+          "score": 36,
+          "verdict": "Skip",
+          "labelGrade": 2,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fde",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-web3",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    },
+    {
+      "id": "p-solidity",
+      "ranking": [
+        {
+          "id": "syn-web3",
+          "score": 47,
+          "verdict": "Build Proof First",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-ai-junior",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fe",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fs",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-be",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fde",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    },
+    {
+      "id": "p-frontend",
+      "ranking": [
+        {
+          "id": "syn-ai-junior",
+          "score": 43,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 37,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fe",
+          "score": 36,
+          "verdict": "Skip",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-fs",
+          "score": 36,
+          "verdict": "Skip",
+          "labelGrade": 2,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-be",
+          "score": 21,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fde",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-web3",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    },
+    {
+      "id": "p-backend",
+      "ranking": [
+        {
+          "id": "syn-be",
+          "score": 39,
+          "verdict": "Build Proof First",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-ai-junior",
+          "score": 23,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 23,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fe",
+          "score": 21,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fde",
+          "score": 20,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-fs",
+          "score": 20,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-web3",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    },
+    {
+      "id": "p-keyword-trap",
+      "ranking": [
+        {
+          "id": "syn-ai-junior",
+          "score": 14,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 14,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-be",
+          "score": 14,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fde",
+          "score": 14,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fe",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fs",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-web3",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    },
+    {
+      "id": "p-fde",
+      "ranking": [
+        {
+          "id": "syn-fde",
+          "score": 35,
+          "verdict": "Skip",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-web3",
+          "score": 24,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-junior",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-be",
+          "score": 22,
+          "verdict": "Skip",
+          "labelGrade": 2,
+          "labelVerdict": "Build Proof First"
+        },
+        {
+          "id": "syn-devrel",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fe",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fs",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 1,
+          "labelVerdict": "Build Proof First"
+        }
+      ]
+    },
+    {
+      "id": "p-devrel",
+      "ranking": [
+        {
+          "id": "syn-devrel",
+          "score": 33,
+          "verdict": "Skip",
+          "labelGrade": 3,
+          "labelVerdict": "Apply Now"
+        },
+        {
+          "id": "syn-be",
+          "score": 21,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-junior",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-ai-senior",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fde",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fe",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-fs",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        },
+        {
+          "id": "syn-web3",
+          "score": 8,
+          "verdict": "Skip",
+          "labelGrade": 0,
+          "labelVerdict": "Skip"
+        }
+      ]
+    }
+  ],
+  "grounding": {
+    "cases": 4,
+    "passed": 4,
+    "controlsThatMustFail": 3
+  },
+  "llm": {
+    "status": "not_measured",
+    "reason": "This command does not call a model. Run npm run eval:llm with a provider key."
+  }
+}

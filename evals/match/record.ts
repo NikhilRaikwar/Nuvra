@@ -244,11 +244,7 @@ export async function recordFixtures() {
     console.log("Speedrun API offline or rate-limited; recorded canonical fixture set.");
   }
 
-  fs.writeFileSync(
-    path.join(FIXTURES_DIR, "roles.json"),
-    JSON.stringify(roles, null, 2),
-    "utf8",
-  );
+  fs.writeFileSync(path.join(FIXTURES_DIR, "roles.json"), JSON.stringify(roles, null, 2), "utf8");
   console.log(`Saved ${roles.length} role fixtures to ${FIXTURES_DIR}/roles.json`);
 }
 
@@ -256,4 +252,3 @@ recordFixtures().catch((err) => {
   console.error("Failed to record fixtures:", err);
   process.exit(1);
 });
-

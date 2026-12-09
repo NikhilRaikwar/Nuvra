@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Terminal } from "lucide-react";
 import type { AgentTraceStep, RoleVerdict } from "@/lib/recruiter.functions";
+import { formatScanTrace, type ScanTrace } from "@/lib/scan-trace";
 
 interface Props {
   trace?: AgentTraceStep[];
   verdicts?: RoleVerdict[];
+  scanTrace?: ScanTrace;
   className?: string;
 }
 
-export function AgentTrace({ trace, verdicts, className = "" }: Props) {
+export function AgentTrace({ trace, verdicts, scanTrace, className = "" }: Props) {
   const [isOpen, setIsOpen] = useState(true);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
+  const steps = trace ?? [];
 
-  if (!trace || trace.length === 0) {
+  if (steps.length === 0 && !scanTrace) {
     return null;
   }
 
@@ -31,7 +34,7 @@ export function AgentTrace({ trace, verdicts, className = "" }: Props) {
             Agent Verification Trace
           </span>
           <span className="px-1.5 py-0.2 border border-border-dim text-[10px] font-mono text-ink/50 bg-cream-base">
-            {trace.length} {trace.length === 1 ? "tool call" : "tool calls"}
+            {steps.length} {steps.length === 1 ? "tool call" : "tool calls"}
           </span>
         </div>
         <div className="flex items-center gap-1 text-[10px] font-mono text-ink/50">
@@ -42,13 +45,26 @@ export function AgentTrace({ trace, verdicts, className = "" }: Props) {
 
       {isOpen && (
         <div className="border-t border-border-dim p-3 space-y-2.5">
+          {scanTrace && (
+            <p
+              className="font-mono text-[10px] text-ink/55 leading-relaxed"
+              title={[scanTrace.costBasis, scanTrace.degradedReason].filter(Boolean).join(" ")}
+            >
+              {formatScanTrace(scanTrace)}
+              {scanTrace.provider && scanTrace.model
+                ? ` · ${scanTrace.provider}/${scanTrace.model}`
+                : ""}
+            </p>
+          )}
+
           <p className="text-[11px] text-ink/60 leading-relaxed font-sans">
-            The recruiter agent adaptively inspected job descriptions and verified candidate
-            evidence before formulating role-specific verdicts:
+            {steps.length > 0
+              ? "The recruiter agent inspected live role details before writing verdicts. The numeric score stays on the deterministic evidence ranker. A dollar figure is a static list-price estimate, not an invoice."
+              : "The model did not run, so this shortlist is only the deterministic evidence ranker. A dollar figure is a static list-price estimate, not an invoice."}
           </p>
 
           <div className="space-y-2">
-            {trace.map((step, index) => {
+            {steps.map((step, index) => {
               const isExpanded = expandedStep === index;
               return (
                 <div
@@ -87,7 +103,7 @@ export function AgentTrace({ trace, verdicts, className = "" }: Props) {
             })}
           </div>
 
-          {verdicts && verdicts.length > 0 && (
+          {steps.length > 0 && verdicts && verdicts.length > 0 && (
             <div className="mt-3 pt-3 border-t border-border-dim space-y-1.5">
               <div className="text-[10px] font-mono uppercase tracking-widest text-ink/40 mb-1">
                 Agent Verdicts Summary

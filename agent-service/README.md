@@ -1,44 +1,37 @@
-# Nuvra Agent Service
+# Nuvra agent service
 
-FastAPI + LangGraph service for Nuvra 2.0 proof compilation.
+FastAPI and LangGraph process for proof compilation. The TanStack app owns the recruiter scan, the numeric fit score, and application drafts. This service owns runs that outlive one HTTP request.
 
-The service owns stateful proof runs, trace events, tool budgets, checkpoints, and
-the backend proof compiler workflow. The existing TanStack app remains the web
-product and calls this service over HTTP.
+Read the root [README](../README.md) for the product and [DEPLOY.md](../DEPLOY.md) for how to run it.
 
-## Local setup
+## Why this process exists
+
+A proof compile checkpoints, streams trace events, and supports cancel and retry. That does not fit the request-scoped server functions that talk to Speedrun. Keeping it here avoids a second proof writer in TypeScript. The old `generateProof` server function was removed.
+
+## What is actually model-backed
+
+The graph nodes are deterministic: requirements, research, claim checks, gaps, a planner, a critic revision, and a packet. `app/models/llm.py` is the provider seam (`openrouter`, `openai`, `anthropic`) for a later node. Calling it is not the same as the graph already using a model.
+
+## Checkpoints
+
+- `NUVRA_ENV=production` requires `DATABASE_URL` (`postgres://` or `postgresql://`). Boot fails closed.
+- Development uses `agent-service/.data/checkpoints.sqlite`, not a temp directory.
+- `GET /health` returns `checkpointer` and `durable`.
+- `GET /v1/runs/{id}` reloads a finished run from the checkpoint when the in-memory cache is empty.
+
+## Local run
+
+From the repo root, `make up` starts Postgres and this service together.
+
+By hand:
 
 ```sh
-cd agent-service
 python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
-uvicorn app.main:app --reload --port 8000
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Required environment is read from the repository `.env` or the shell:
-
-```dotenv
-OPENROUTER_API_KEY=
-NUVRA_REASONING_MODEL=openai/gpt-4o-mini
-NUVRA_PLANNER_MODEL=openai/gpt-4o-mini
-NUVRA_CRITIC_MODEL=openai/gpt-4o-mini
-DATABASE_URL=
-NUVRA_WEB_ORIGIN=http://localhost:3000
+```sh
+.venv/bin/python -m pytest tests
+.venv/bin/ruff check .
 ```
-
-## Current phase
-
-This is the backend correctness foundation:
-
-- `POST /v1/runs` creates a run and starts the graph in the background.
-- `GET /v1/runs/{run_id}` returns a safe run snapshot.
-- `GET /v1/runs/{run_id}/events` streams first-party trace events as SSE.
-- `POST /v1/runs/{run_id}/retry` retries from safe stored input.
-- `POST /v1/runs/{run_id}/cancel` marks a run as cancelled.
-- `GET /health` reports service health.
-
-The first graph contains real conditional routing and deterministic placeholder
-agents. Later phases replace placeholders with the GitHub/web/RAG/LLM tools
-without changing the API contract.
-

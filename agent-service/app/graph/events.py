@@ -1,7 +1,18 @@
 from time import perf_counter
+from typing import Literal
 from uuid import uuid4
 
 from app.models.schemas import TraceEvent
+
+TraceStatus = Literal[
+    "started",
+    "tool_call",
+    "tool_result",
+    "completed",
+    "failed",
+    "retrying",
+    "checkpointed",
+]
 
 
 def trace_event(
@@ -10,7 +21,7 @@ def trace_event(
     node: str,
     actor: str,
     action: str,
-    status: TraceEvent.model_fields["status"].annotation,
+    status: TraceStatus,
     tool: str | None = None,
     input_summary: str | None = None,
     output_summary: str | None = None,

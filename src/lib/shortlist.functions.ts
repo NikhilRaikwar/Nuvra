@@ -1,11 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import {
-  AI_OUTPUT_TOKEN_BUDGET,
-  createOpenRouterGateway,
-  DEFAULT_MODEL,
-} from "./ai-gateway.server";
+import { MODEL_LIMITS, createLanguageModel } from "./ai-gateway.server";
+import { logEvent } from "./log.server";
+import { safeErrorMessage } from "./scan-trace";
 
 const ProfileSchema = z.object({
   identity: z.string().max(160),
@@ -214,8 +212,7 @@ export const shortlistJobs = createServerFn({ method: "POST" })
     };
 
     try {
-      const gateway = createOpenRouterGateway();
-      const model = gateway(DEFAULT_MODEL);
+      const { model, config } = createLanguageModel();
       const candidates = data.jobs.map((job) => ({
         id: job.id,
         title: job.title,
@@ -230,7 +227,9 @@ export const shortlistJobs = createServerFn({ method: "POST" })
       const { output } = await generateText({
         model,
         output: Output.object({ schema: ModelShortlistSchema }),
-        maxOutputTokens: AI_OUTPUT_TOKEN_BUDGET.shortlist,
+        maxOutputTokens: MODEL_LIMITS.shortlist,
+        maxRetries: MODEL_LIMITS.maxRetries,
+        timeout: MODEL_LIMITS.shortlistTimeoutMs,
         system: [
           "You are Nuvra's resume-to-role matching agent.",
           "First read the resume and extract only evidenced skills, domains, seniority signals, and shipped work.",
@@ -261,9 +260,11 @@ export const shortlistJobs = createServerFn({ method: "POST" })
         })
         .sort((a, b) => b.score - a.score);
 
+      logEvent("shortlist.completed", { provider: config.provider, model: config.model });
       return { resumeSummary: completeSummary(output.resumeSummary), signals, source: "ai" };
     } catch (error) {
-      console.warn("AI ranking unavailable; using deterministic profile ranking.", error);
+      logEvent("shortlist.degraded", { reason: safeErrorMessage(error) });
+      console.warn("AI ranking unavailable; using deterministic profile ranking.");
       return fallbackResult;
     }
   });

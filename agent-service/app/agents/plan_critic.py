@@ -5,8 +5,6 @@ from app.models.schemas import PlanCriticVerdict
 
 async def plan_critic(state: ProofAgentState) -> dict:
     revision_count = int(state.get("revision_count", 0))
-    selected = state.get("selected_proof") or {}
-    candidate = selected.get("candidate") or {}
     if revision_count < 1:
         verdict = PlanCriticVerdict(
             verdict="REVISE",

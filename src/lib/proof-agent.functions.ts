@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { fetchWithRetry } from "./http";
 
 const AGENT_SERVICE_URL = (process.env.AGENT_SERVICE_URL || "http://localhost:8000").replace(
   /\/$/,
@@ -96,12 +97,15 @@ export type ProofRunSnapshot = {
 };
 
 async function agentRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${AGENT_SERVICE_URL}${path}`, {
+  const method = (init?.method || "GET").toUpperCase();
+  const response = await fetchWithRetry(`${AGENT_SERVICE_URL}${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
       ...(init?.headers || {}),
     },
+    timeoutMs: 8_000,
+    retries: method === "GET" ? 1 : 0,
   });
   const text = await response.text();
   const payload = text ? JSON.parse(text) : null;
