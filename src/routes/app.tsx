@@ -258,6 +258,27 @@ function Workstation() {
                 Stable score: changes only when saved profile/public project evidence or the live
                 Speedrun post changes. Generating a proof brief does not increase it.
               </p>
+              {currentAgentResult.scanTrace && (
+                <p
+                  className="mt-2 text-[10px] font-mono text-ink/45"
+                  title={currentAgentResult.scanTrace.costBasis}
+                >
+                  {currentAgentResult.scanTrace.degradedReason
+                    ? "Model unavailable. Shortlist kept the deterministic ranker."
+                    : "Model verified the shortlist. Score is still the deterministic ranker."}{" "}
+                  {currentAgentResult.scanTrace.totalLatencyMs} ms total
+                  {currentAgentResult.scanTrace.modelLatencyMs != null &&
+                  !currentAgentResult.scanTrace.degradedReason
+                    ? ` / ${currentAgentResult.scanTrace.modelLatencyMs} ms model`
+                    : ""}
+                  {currentAgentResult.scanTrace.inputTokens != null
+                    ? ` / ${currentAgentResult.scanTrace.inputTokens} in, ${currentAgentResult.scanTrace.outputTokens ?? 0} out`
+                    : ""}
+                  {currentAgentResult.scanTrace.estimatedCostUsd != null
+                    ? ` / est. $${currentAgentResult.scanTrace.estimatedCostUsd.toFixed(4)}`
+                    : " / cost n/a"}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border-dim pt-2 text-[10px] font-mono text-ink/45">
                 <span>
                   GitHub: {currentAgentResult.profileSources.github.detail}
@@ -275,13 +296,15 @@ function Workstation() {
             </div>
           )}
 
-          {currentAgentResult && currentAgentResult.agentTrace && (
-            <AgentTrace
-              trace={currentAgentResult.agentTrace}
-              verdicts={currentAgentResult.verdicts}
-              className="mb-6"
-            />
-          )}
+          {currentAgentResult &&
+            (currentAgentResult.agentTrace?.length || currentAgentResult.scanTrace) && (
+              <AgentTrace
+                trace={currentAgentResult.agentTrace}
+                verdicts={currentAgentResult.verdicts}
+                scanTrace={currentAgentResult.scanTrace}
+                className="mb-6"
+              />
+            )}
 
           {currentAgentResult && !currentAgentResult.jobs.length && (
             <div className="mb-6 border border-dashed border-border-dim p-5 text-sm text-ink/65 leading-relaxed">

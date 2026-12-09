@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { fetchWithRetry } from "./http";
 
 type ProfileLinks = {
   githubUrl: string;
@@ -260,9 +261,10 @@ function githubHandle(input: string) {
 }
 
 async function githubJson<T>(path: string) {
-  const response = await fetch(`https://api.github.com${path}`, {
+  const response = await fetchWithRetry(`https://api.github.com${path}`, {
     headers: GITHUB_HEADERS,
-    signal: AbortSignal.timeout(7_000),
+    timeoutMs: 7_000,
+    retries: 1,
   });
   if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
   return (await response.json()) as T;

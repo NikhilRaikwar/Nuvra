@@ -126,7 +126,9 @@ export function createRecruiterTools(context: RecruiterToolContext = {}) {
         .string()
         .url()
         .optional()
-        .describe("Public HTTP(S) portfolio URL to inspect (defaults to candidate profile portfolio)"),
+        .describe(
+          "Public HTTP(S) portfolio URL to inspect (defaults to candidate profile portfolio)",
+        ),
     }),
     execute: async ({ url }) => {
       try {

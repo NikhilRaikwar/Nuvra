@@ -1,14 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText, isStepCount } from "ai";
 import { z } from "zod";
-import {
-  AI_OUTPUT_TOKEN_BUDGET,
-  createOpenRouterGateway,
-  DEFAULT_MODEL,
-} from "./ai-gateway.server";
+import { MODEL_LIMITS, createLanguageModel } from "./ai-gateway.server";
 import { calculateEvidenceFit, TARGET_ROLE_TRACKS, type StableEvidenceFit } from "./evidence-fit";
+import { logEvent } from "./log.server";
+import type { ResolvedModelConfig } from "./model-config";
 import { loadProfileEvidence, type AgentProfile } from "./profile-evidence.server";
 import { createRecruiterTools } from "./recruiter-tools";
+import {
+  emptyScanTrace,
+  estimateCostUsd,
+  readTokenUsage,
+  safeErrorMessage,
+  type ScanTrace,
+} from "./scan-trace";
 import type { ShortlistSignal } from "./shortlist.functions";
 import { loadSpeedrunJob, searchSpeedrunJobs, type Job } from "./speedrun.functions";
 
@@ -57,6 +62,7 @@ export type RecruiterResult = {
   };
   agentTrace?: AgentTraceStep[];
   verdicts?: RoleVerdict[];
+  scanTrace: ScanTrace;
 };
 
 type Candidate = {
@@ -196,6 +202,7 @@ function parseRoleVerdicts(text: string, shortlisted: Candidate[]): RoleVerdict[
 export const recruitLiveRoles = createServerFn({ method: "POST" })
   .validator((input: unknown) => Input.parse(input))
   .handler(async ({ data }): Promise<RecruiterResult> => {
+    const scanStarted = performance.now();
     const scope = data.preferences.scope || "portfolio";
     const remoteOnly = Boolean(data.preferences.remote);
     const plan = buildSearchPlan(data.profile);
@@ -229,6 +236,7 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
     });
 
     if (!candidatesById.size) {
+      logEvent("scan.failed", { reason: "no_live_roles" });
       throw new Error(
         "Speedrun did not return a live response for the selected role tracks. Please try again.",
       );
@@ -271,6 +279,7 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
       remoteOnly,
     } as const;
 
+    const retrievalLatencyMs = Math.round(performance.now() - scanStarted);
     const baseResult = {
       jobs: shortlisted.map((candidate) => publicJob(candidate.job)),
       signals,
@@ -278,19 +287,23 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
       searchPlan,
     };
 
+    let config: ResolvedModelConfig | null = null;
+    const modelStarted = performance.now();
     try {
-      const gateway = createOpenRouterGateway();
-      const model = gateway(DEFAULT_MODEL);
+      const created = createLanguageModel();
+      config = created.config;
       const tools = createRecruiterTools({
         profile: data.profile,
         facts: evidence.facts,
       });
 
-      const { text, steps } = await generateText({
-        model,
+      const result = await generateText({
+        model: created.model,
         tools,
         stopWhen: isStepCount(8),
-        maxOutputTokens: AI_OUTPUT_TOKEN_BUDGET.fitReport,
+        maxOutputTokens: MODEL_LIMITS.fitReport,
+        maxRetries: MODEL_LIMITS.maxRetries,
+        timeout: MODEL_LIMITS.scanTimeoutMs,
         system: [
           "You are Nuvra's recruiter agent. Verify the shortlisted roles with tools before judging.",
           "For each role: confirm the description supports the fit (getRoleDetails), cross-check claimed skills against GitHub evidence (getGitHubEvidence).",
@@ -309,7 +322,7 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
         )}`,
       });
 
-      const agentTrace: AgentTraceStep[] = steps.flatMap((step) =>
+      const agentTrace: AgentTraceStep[] = result.steps.flatMap((step) =>
         (step.toolCalls || []).map((toolCall) => {
           const matchResult = step.toolResults?.find((tr) => tr.toolCallId === toolCall.toolCallId);
           const rawResult = matchResult ? matchResult.output : "";
@@ -322,22 +335,70 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
           };
         }),
       );
+      const usage = readTokenUsage(result);
+      const cost = estimateCostUsd(config.model, usage.inputTokens, usage.outputTokens);
+      const modelLatencyMs = Math.round(performance.now() - modelStarted);
+      const scanTrace: ScanTrace = {
+        source: "ai",
+        provider: config.provider,
+        model: config.model,
+        totalLatencyMs: retrievalLatencyMs + modelLatencyMs,
+        retrievalLatencyMs,
+        modelLatencyMs,
+        toolCalls: agentTrace.length,
+        modelSteps: result.steps.length,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        estimatedCostUsd: cost.usd,
+        costBasis: cost.basis,
+        degradedReason: null,
+      };
+      logEvent("scan.completed", {
+        source: scanTrace.source,
+        provider: scanTrace.provider,
+        model: scanTrace.model,
+        totalLatencyMs: scanTrace.totalLatencyMs,
+        retrievalLatencyMs: scanTrace.retrievalLatencyMs,
+        modelLatencyMs: scanTrace.modelLatencyMs,
+        toolCalls: scanTrace.toolCalls,
+        inputTokens: scanTrace.inputTokens,
+        outputTokens: scanTrace.outputTokens,
+        estimatedCostUsd: scanTrace.estimatedCostUsd,
+        shortlisted: shortlisted.length,
+      });
 
-      const verdicts = parseRoleVerdicts(text, shortlisted);
+      const verdicts = parseRoleVerdicts(result.text, shortlisted);
 
       return {
         ...baseResult,
-        summary: completeSummary(text),
-        source: "ai",
+        summary: completeSummary(result.text),
+        source: "ai" as const,
         agentTrace,
         verdicts,
+        scanTrace,
       };
     } catch (error) {
-      console.warn("Recruiter agent unavailable; keeping deterministic live shortlist.", error);
+      const degradedReason = safeErrorMessage(error);
+      const modelLatencyMs = Math.round(performance.now() - modelStarted);
+      const scanTrace = emptyScanTrace({
+        totalLatencyMs: retrievalLatencyMs + modelLatencyMs,
+        retrievalLatencyMs,
+        degradedReason,
+        config,
+      });
+      scanTrace.modelLatencyMs = modelLatencyMs;
+      logEvent("scan.degraded", {
+        provider: scanTrace.provider,
+        model: scanTrace.model,
+        totalLatencyMs: scanTrace.totalLatencyMs,
+        reason: degradedReason,
+        shortlisted: shortlisted.length,
+      });
+      console.warn("Recruiter agent unavailable; keeping deterministic live shortlist.");
       return {
         ...baseResult,
         summary: deterministicSummary(shortlisted, data.profile.targetRoles),
-        source: "deterministic",
+        source: "deterministic" as const,
         agentTrace: [],
         verdicts: shortlisted.map((c) => ({
           jobId: c.job.id,
@@ -352,6 +413,7 @@ export const recruitLiveRoles = createServerFn({ method: "POST" })
               ? `Candidate fact: "${c.fit.profileEvidence}". Role fact: "${c.fit.roleEvidence}".`
               : "Deterministic fit from verified track match and skill overlap.",
         })),
+        scanTrace,
       };
     }
   });

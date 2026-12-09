@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { fetchWithRetry } from "./http";
 
 const API_BASE = "https://speedrun-talent-network.com/api/v1";
 const SOURCE = "nuvra";
@@ -173,8 +174,10 @@ async function apiRequest<T>(
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
-  const response = await fetch(`${API_BASE}${path}?${params.toString()}`, {
+  const response = await fetchWithRetry(`${API_BASE}${path}?${params.toString()}`, {
     headers: { Accept: "application/json" },
+    timeoutMs: 8_000,
+    retries: 1,
   });
   const payload = (await response.json()) as T | { error?: { code?: string; message?: string } };
   if (!response.ok) {
