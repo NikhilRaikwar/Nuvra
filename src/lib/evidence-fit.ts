@@ -131,6 +131,17 @@ function profileShowsSeniorEvidence(profile: ProfileForFit, facts: string[]) {
   );
 }
 
+const SHIPPED_VERB = "built|developed|engineered|implemented|shipped|deployed";
+
+/** A negated sentence ("have not shipped") is not evidence that something shipped. */
+function sentenceShowsShippedWork(sentence: string) {
+  if (!new RegExp(`\\b(?:${SHIPPED_VERB})\\b`, "i").test(sentence)) return false;
+  return !new RegExp(
+    `\\b(?:not|never|no|without)\\b(?:\\W+\\w+){0,6}\\W+(?:${SHIPPED_VERB})\\b`,
+    "i",
+  ).test(sentence);
+}
+
 function firstEvidenceLine(lines: string[], terms: string[]) {
   return (
     lines.find((line) => {
@@ -179,7 +190,7 @@ export function calculateEvidenceFit({
     .slice(0, 4);
   const seniorityGap = isSeniorRole(job) && !profileShowsSeniorEvidence(profile, facts);
   const hasShippedEvidence = facts.some((fact) =>
-    /\b(built|developed|engineered|implemented|shipped|deployed)\b/i.test(fact),
+    fact.split(/[.!?\n]+/).some((sentence) => sentenceShowsShippedWork(sentence)),
   );
 
   let score =

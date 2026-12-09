@@ -1,0 +1,34 @@
+[
+  {
+    "id": "grounded-project",
+    "synthetic": true,
+    "expect": "pass",
+    "profile": "Built and deployed a TypeScript agent demo with Python RAG evaluation.",
+    "role": "Junior AI Application Engineer at Prompt Ferry\nThe role needs Python, TypeScript, and RAG pipelines.",
+    "draft": "My public work includes: Built and deployed a TypeScript agent demo with Python RAG evaluation. The role needs Python, TypeScript, and RAG pipelines."
+  },
+  {
+    "id": "invented-employer",
+    "synthetic": true,
+    "expect": "fail",
+    "profile": "Built and deployed a TypeScript agent demo.",
+    "role": "Junior AI Application Engineer at Prompt Ferry\nThe role needs TypeScript.",
+    "draft": "I led a team of 12 at Google shipping CUDA kernels."
+  },
+  {
+    "id": "role-text-as-experience",
+    "synthetic": true,
+    "expect": "fail",
+    "profile": "Built a small notes app in React.",
+    "role": "Senior AI Engineer at Northwind Agents\nRequirements: 4+ years, LLM agents, RAG, and Postgres.",
+    "draft": "I built LLM agents with RAG and Postgres in production."
+  },
+  {
+    "id": "negated-source",
+    "synthetic": true,
+    "expect": "fail",
+    "profile": "I have not built or shipped software. I use Python scripts to update a spreadsheet.",
+    "role": "Junior AI Application Engineer at Prompt Ferry\nThe role needs Python.",
+    "draft": "I built and shipped software with Python."
+  }
+]
